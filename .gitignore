@@ -1,0 +1,14 @@
+/_build
+/deps
+backend/_build
+backend/deps
+sandbox/_build
+sandbox/deps
+frontend/node_modules
+frontend/dist
+/data
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+erl_crash.dump
+.DS_Store

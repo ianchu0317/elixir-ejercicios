@@ -1,0 +1,1 @@
+{"root":["./src/App.tsx","./src/api.ts","./src/labels.ts","./src/main.tsx","./src/types.ts","./src/components/CodeEditor.tsx","./src/components/Markdown.tsx","./src/components/Sidebar.tsx","./src/pages/ExercisePage.tsx","./src/pages/ModulePage.tsx"],"version":"5.6.3"}

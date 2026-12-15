@@ -1,0 +1,11 @@
+.git
+backend/_build
+backend/deps
+sandbox/_build
+sandbox/deps
+frontend/node_modules
+frontend/dist
+data
+docs
+*.sqlite3*
+erl_crash.dump
