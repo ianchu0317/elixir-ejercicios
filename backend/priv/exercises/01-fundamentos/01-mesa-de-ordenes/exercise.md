@@ -1,6 +1,7 @@
 ---
 title: "Mesa de órdenes: matching en cabezas de función"
 type: implement
+order: 7
 main_file: lib/order_desk.ex
 timeout_ms: 10000
 ---

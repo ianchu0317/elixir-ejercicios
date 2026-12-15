@@ -12,6 +12,7 @@ defmodule Dojo.Catalog.Exercise do
     :dir,
     :title,
     :type,
+    :order,
     :statement,
     :timeout_ms,
     :memory_mb,

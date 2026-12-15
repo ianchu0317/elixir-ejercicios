@@ -28,6 +28,7 @@ defmodule Dojo.Catalog.Parser do
       |> list_dirs()
       |> Enum.filter(&File.exists?(Path.join(&1, "exercise.md")))
       |> Enum.map(&load_exercise(&1, id))
+      |> Enum.sort_by(&{&1.order, &1.slug})
 
     %CourseModule{
       id: id,
@@ -55,6 +56,7 @@ defmodule Dojo.Catalog.Parser do
       dir: dir,
       title: meta["title"] || slug,
       type: type,
+      order: parse_order(meta["order"], slug),
       statement: statement,
       hints: hints,
       timeout_ms: meta["timeout_ms"],
@@ -162,10 +164,26 @@ defmodule Dojo.Catalog.Parser do
     end)
   end
 
+  defp parse_order(n, _slug) when is_integer(n), do: n
+
+  defp parse_order(s, _slug) when is_binary(s) do
+    case Integer.parse(s) do
+      {n, ""} -> n
+      _ -> 999
+    end
+  end
+
+  defp parse_order(_, slug) do
+    case Integer.parse(slug) do
+      {n, _} -> n
+      :error -> 999
+    end
+  end
+
   defp validate_meta(type, hints) do
     []
     |> add_if(type not in @types, "tipo desconocido: #{type}")
-    |> add_if(length(hints) != 3, "se esperaban 3 pistas (## Pista 1..3), hay #{length(hints)}")
+    |> add_if(length(hints) not in [2, 3], "se esperaban 2 o 3 pistas (## Pista 1..2/3), hay #{length(hints)}")
   end
 
   defp add_if(list, true, msg), do: [msg | list]

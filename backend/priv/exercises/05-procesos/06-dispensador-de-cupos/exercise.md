@@ -1,6 +1,7 @@
 ---
 title: "Dispensador de cupos concurrente (proceso a mano)"
 type: implement
+order: 7
 main_file: lib/quota_server.ex
 timeout_ms: 10000
 ---

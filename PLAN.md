@@ -8,9 +8,9 @@ Documento de referencia de arquitectura, decisiones y hoja de ruta del proyecto 
 
 - **Meta pedagógica:** aprender Elixir y OTP resolviendo ejercicios prácticos locales (con foco en concurrencia, procesos, OTP y WebSockets con Cowboy) para llegar preparado a encarar por cuenta propia el TP final de la materia (Ticketera Virtual), **sin que la plataforma regale la solución ni arme el TP completo**.
 - **Reglas de trabajo:**
-  - Avance por **fases** (`Fase 0` a `Fase 6`). Al terminar cada fase: detenerse, mostrar cómo ejecutarla y verificarla, y esperar confirmación antes de avanzar.
+  - Avance por **módulos individuales** en el orden: `01`, `02`, `03`, `00`, `04`, `05`, `06`, `07`, `08`, `09`. Al cerrar cada módulo se valida (`mix exercises.validate --only <modulo>`), se actualiza `PROGRESO.md`, se avisa que ya está listo para usar y se continúa con el siguiente sin esperar OK salvo pedido de cambios.
   - **Idioma:** interfaz, teoría, enunciados, pistas, explicaciones de errores y preguntas en **español (Argentina)**. Código, módulos e identificadores en **inglés**.
-  - **Teoría mínima:** resumen de 1 a 2 pantallas por módulo con link a la lectura original. El grueso es práctica.
+  - **Teoría mínima:** `module.md` de ~1 pantalla (15 a 30 líneas) con conceptos clave en viñetas, 3 a 5 ejemplos cortos y link a la lectura original. El grueso son muchos ejercicios cortos (2 a 10 min, una idea por ejercicio).
   - **100 % local y offline:** sin servicios externos ni IA en tiempo de ejecución; un único `docker compose up --build` levanta todo en `http://localhost:4000` (publicado únicamente en `127.0.0.1`).
 
 ---
@@ -132,16 +132,20 @@ La solución de referencia **no viaja** en `GET /api/exercises/:mod/:slug` mient
 - **Módulo 6 — Procesos con estado (`06-procesos-con-estado`):** lectura `H1QIsCc2bg`. Mini-proyecto biblioteca (`Book`, `User`, carga de CSV con `File.stream!`/`Stream.drop`/`Map.new`, `Library.reserve`, `LibraryServer` a mano, clientes concurrentes, `collect_results`, 100 clientes / 10 libros = 10 éxitos y 90 rechazos, y ejercicio `find_bug` de `loop(library)` vs `loop(new_library)`).
 - **Módulo 7 — OTP (`07-otp`):** lectura `ByWloXU1Xe`. `GenServer` (`init`, `handle_call`, `handle_cast`, `handle_info`), API cliente vs callbacks, `call` vs `cast`, `CounterServer` con `decrement` y `reset`, `Application` y `Supervisor` (`one_for_one`, crash/reinicio con cambio de PID y pérdida de estado), `Agent`, `Task` (`async/await`, no bloquear un GenServer con trabajo lento), `Registry`, `DynamicSupervisor`.
 - **Módulo 8 — WebSockets con Cowboy (`08-websockets-cowboy`):** lectura `DtdHJ6B6TtmPcTuKfdp6Ag` (corrigiendo sintaxis de átomos a Elixir válido: `{:ok, state}`, `:text`, `:flight_updated`). Router, `:cowboy.start_clear`, callbacks de `:cowboy_websocket`, un proceso por conexión, protocolo JSON `{"type", "payload"}`, suscripción y broadcast desde GenServer + `Registry`, testeado con cliente WebSocket real (`:gun`) en puerto libre (`DojoTest.Net.free_port/0`).
-- **Módulo 9 — Mini-aplicación integradora (`09-integrador`):** *(Acordado con el usuario: NO armar el TP completo acá; el TP se hace aparte).* Pequeña aplicación acotada (ej. boletería mínima de un recital/sala) que integra en pocos ejercicios cortos todos los bloques clave para verificar dominio antes del TP: invariante puro de stock, `GenServer` con expiración (`Process.send_after`), cola FIFO simple, `Registry` + `DynamicSupervisor`, persistencia básica, notificación por WebSocket, un ejercicio `write_tests` cazando bugs clásicos (sobreventa, reserva que no vence, doble confirmación) y checklist de autodiagnóstico de temas.
+- **Módulo 9 — Piezas puntuales para el TP (`09-integrador`, mín. 12 ejercicios):** *(NO es un mini-TP ni proyecto acumulativo; el TP se resuelve aparte).* 12 ejercicios independientes (5 a 15 min) que practican las piezas necesarias: (1) invariante puro `capacidad = disponibles + reservadas + vendidas` con `find_bug`, (2) reserva con rechazo total sin tocar estado, (3) cola FIFO con `:queue` + `MapSet` sin duplicados, (4) `GenServer` con tuplas de error bajo concurrencia (`Task.async_stream`), (5) expiración con `Process.send_after` + `handle_info`, (6) `Process.monitor` y liberación en `{:DOWN, ...}`, (7) `Registry` por clave con desregistro automático, (8) `DynamicSupervisor` con crash aislado y reinicio, (9) `Task` para pago simulado sin bloquear el `GenServer` y con timeout, (10) idempotencia al confirmar reserva dos veces, (11) persistencia mínima en disco (`term_to_binary` / `:dets`) tras reinicio, (12) WebSocket mínimo con Cowboy (JSON `{"type","payload"}` + broadcast `websocket_info` testeado con `:gun`).
 
 ---
 
-## 7. Fases del proyecto
+## 7. Hoja de ruta por módulos (cantidades máximas)
 
-- [x] **Fase 0 — Plan:** arquitectura, decisiones de stack, modelo de datos, formato de ejercicios y estrategia de sandbox.
-- [x] **Fase 1 — Esqueleto vertical:** Docker Compose, backend completo, frontend completo, persistencia SQLite, runner aislado, `mix exercises.validate`, tests de seguridad del runner y 2 ejercicios completos de punta a punta.
-- [ ] **Fase 2 — Módulos 0 a 3 completos:** teoría breve, preguntas, ejercicios de todos los tipos aplicables, pistas y `mix exercises.validate` al 100 %.
-- [ ] **Fase 3 — Módulos 4 a 6 completos:** mini-proyecto `Shop`, ejercicios de procesos basados en `docs/referencias/demos_procesos.ex` y mini-proyecto `Library` con CSV y concurrencia.
-- [ ] **Fase 4 — Módulos 7 y 8 completos:** OTP completo y WebSockets con Cowboy probados con cliente WS real.
-- [ ] **Fase 5 — Módulo 9 integrador:** mini-aplicación chica de verificación de todos los temas + ejercicio `write_tests` + checklist de preparación para el TP.
-- [ ] **Fase 6 — Pulido final:** revisión de README, UX/accesibilidad, manejo de errores borde, tests adicionales del runner (todos los tipos de ejercicio) y corrida completa de `./scripts/ci.sh`.
+- [x] **Base (Fases 0 y 1):** Docker Compose, backend, frontend, persistencia SQLite, runner aislado, `mix exercises.validate` y `mix exercises.new`.
+- [x] **1. `01-fundamentos`:** 8 / 8 ejercicios cortos (conservando `01-mesa-de-ordenes`).
+- [x] **2. `02-recursion`:** 6 / 6 ejercicios cortos.
+- [x] **3. `03-enum-y-pipelines`:** 8 / 8 ejercicios cortos.
+- [x] **4. `00-herramientas`:** 3 / 3 ejercicios cortos.
+- [x] **5. `04-structs-y-modulos`:** 5 / 5 ejercicios (incluye mini-proyecto `project`).
+- [x] **6. `05-procesos`:** 8 / 8 ejercicios (basados en `docs/referencias/demos_procesos.ex`, conservando `06-dispensador-de-cupos`).
+- [x] **7. `06-procesos-con-estado`:** 5 / 5 ejercicios (incluye mini-proyecto `project`).
+- [x] **8. `07-otp`:** 10 / 10 ejercicios.
+- [x] **9. `08-websockets-cowboy`:** 6 / 6 ejercicios.
+- [x] **10. `09-integrador`:** 10 / 10 ejercicios independientes orientados a piezas del TP.

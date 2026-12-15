@@ -47,15 +47,15 @@ Para verificar que **todos** los ejercicios cumplen el contrato de calidad (el c
 docker compose run --rm app mix exercises.validate
 ```
 
-Podés filtrar por módulo o ejercicio pasando una subcadena:
+Podés validar un único módulo en paralelo con `--only`:
 
 ```bash
-docker compose run --rm app mix exercises.validate 05-procesos
+docker compose run --rm app mix exercises.validate --only 05-procesos
 ```
 
 ## Cómo agregar un ejercicio nuevo
 
-No hay que tocar código del servidor ni del frontend: solo crear una carpeta en `backend/priv/exercises/<NN-modulo>/<NN-slug>/` con esta estructura:
+Podés generar el esqueleto inicial con `mix exercises.new <modulo> <slug> --type predict|complete|implement|find_bug`, o crear manualmente una carpeta en `backend/priv/exercises/<NN-modulo>/<NN-slug>/` con esta estructura:
 
 ```text
 backend/priv/exercises/01-fundamentos/02-mi-ejercicio/
@@ -68,7 +68,7 @@ backend/priv/exercises/01-fundamentos/02-mi-ejercicio/
     └── lib/mi_modulo.ex
 ```
 
-`exercise.md` lleva metadatos en YAML (frontmatter), el enunciado y las 3 pistas progresivas separadas por `## Pista 1`, `## Pista 2` y `## Pista 3`:
+`exercise.md` lleva metadatos en YAML (frontmatter), el enunciado y 2 o 3 pistas progresivas separadas por `## Pista 1`, `## Pista 2` (y opcionalmente `## Pista 3`):
 
 ```markdown
 ---

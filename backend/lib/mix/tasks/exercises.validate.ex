@@ -1,9 +1,9 @@
 defmodule Mix.Tasks.Exercises.Validate do
-  @shortdoc "Valida todos los ejercicios: starter falla, solución pasa, bugs detectados"
+  @shortdoc "Valida los ejercicios: starter falla, solución pasa, bugs detectados"
   @moduledoc """
   Puerta de calidad de los ejercicios. Para cada ejercicio verifica:
 
-    * formato (frontmatter, 3 pistas, carpetas starter/tests/solution);
+    * formato (frontmatter, 2 o 3 pistas, carpetas starter/tests/solution);
     * que el **starter falle** los tests (y que compile, salvo `starter_compiles: false`);
     * que la **solución de referencia pase** (en project: todas las etapas);
     * en `write_tests`: que los tests de referencia pasen contra la implementación
@@ -11,8 +11,9 @@ defmodule Mix.Tasks.Exercises.Validate do
 
   Usa exactamente el mismo runner aislado que la aplicación.
 
-      mix exercises.validate              # todos
-      mix exercises.validate 05-procesos  # solo los que contienen ese texto en el id
+      mix exercises.validate                        # todos los módulos
+      mix exercises.validate --only 01-fundamentos  # solo un módulo (en paralelo)
+      mix exercises.validate 05-procesos            # filtro libre por subcadena en el id
   """
   use Mix.Task
 
@@ -23,11 +24,29 @@ defmodule Mix.Tasks.Exercises.Validate do
   def run(args) do
     Mix.Task.run("app.config")
     {:ok, _} = Application.ensure_all_started([:jason, :yaml_elixir, :crypto])
-    {:ok, _} = Task.Supervisor.start_link(name: Dojo.RunnerTasks)
-    {:ok, _} = Dojo.Runner.Pool.start_link(max: System.schedulers_online() |> min(4))
 
-    filter = List.first(args)
-    modules = Catalog.load!()
+    {opts, rest, _invalid} = OptionParser.parse(args, strict: [only: :string])
+    only = opts[:only]
+    filter = List.first(rest)
+    concurrency = System.schedulers_online() |> min(8) |> max(2)
+
+    {:ok, _} = Task.Supervisor.start_link(name: Dojo.RunnerTasks)
+    {:ok, _} = Dojo.Runner.Pool.start_link(max: concurrency)
+
+    all_modules = Catalog.load!()
+
+    modules =
+      if only do
+        matched = Enum.filter(all_modules, &matches_only?(&1.id, only))
+
+        if matched == [] do
+          Mix.raise("No se encontró ningún módulo para --only #{only}")
+        end
+
+        matched
+      else
+        all_modules
+      end
 
     exercises =
       modules
@@ -36,12 +55,12 @@ defmodule Mix.Tasks.Exercises.Validate do
 
     module_problems = Enum.flat_map(modules, &module_problems/1)
 
-    Mix.shell().info("Validando #{length(exercises)} ejercicios…\n")
+    Mix.shell().info("Validando #{length(exercises)} ejercicios (concurrencia #{concurrency})…\n")
     started = System.monotonic_time(:millisecond)
 
     results =
       exercises
-      |> Task.async_stream(&validate/1, timeout: :infinity, max_concurrency: 2, ordered: true)
+      |> Task.async_stream(&validate/1, timeout: :infinity, max_concurrency: concurrency, ordered: true)
       |> Enum.map(fn {:ok, r} -> r end)
 
     Enum.each(results, &print/1)
@@ -49,13 +68,17 @@ defmodule Mix.Tasks.Exercises.Validate do
     for p <- module_problems, do: Mix.shell().error("✘ #{p}")
 
     failed = Enum.count(results, &(&1.errors != []))
-    secs = div(System.monotonic_time(:millisecond) - started, 1000)
+    secs = Float.round((System.monotonic_time(:millisecond) - started) / 1000, 1)
 
     Mix.shell().info("\n#{length(results) - failed}/#{length(results)} ejercicios OK (#{secs} s)")
 
     if failed > 0 or module_problems != [] do
       Mix.raise("La validación falló")
     end
+  end
+
+  defp matches_only?(module_id, only) do
+    module_id == only or String.starts_with?(module_id, only <> "-")
   end
 
   defp module_problems(m) do

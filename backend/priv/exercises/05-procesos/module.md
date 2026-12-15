@@ -1,58 +1,28 @@
 ---
 title: "Procesos"
-summary: "Procesos livianos de la BEAM, buzón de mensajes, loop con estado, registro y monitoreo."
+summary: "spawn, buzón de mensajes, loop recursivo, registro, monitores, links y delegación."
 readings:
-  - title: "Apunte: Structs, módulos y procesos"
+  - title: "Apunte: Structs, módulos y procesos (rkFpXqZhbl)"
     url: "https://hackmd.io/@7k6x0-lQSIe6vtz2KwjLAw/rkFpXqZhbl"
 ---
-## Procesos de la BEAM (no son hilos del SO)
-
-Un proceso en Elixir es liviano (pocos KB), tiene **memoria aislada** (nada se comparte)
-y se comunica **únicamente enviando mensajes**.
-
-```elixir
-pid = spawn(fn ->
-  receive do
-    {:ping, caller} -> send(caller, {:pong, self()})
-  after
-    1_000 -> :timeout
-  end
-end)
-
-send(pid, {:ping, self()})
-```
-
-- `spawn/1` crea un proceso nuevo y devuelve su `pid` inmediatamente.
-- `send(dest, msg)` deposita `msg` en el **buzón** (*mailbox*) del destinatario y **no bloquea**.
-- `receive` saca del buzón el **primer mensaje que encaje** con alguno de sus patrones; si ninguno encaja todavía, espera (hasta `after`, si lo hay).
-
-## Estado sin mutación: el loop recursivo
-
-Como los datos son inmutables, un proceso mantiene estado pasándolo como argumento a la
-próxima llamada recursiva de su loop (optimizada por *tail call*, no consume pila):
+- **Procesos BEAM:** livianos y con memoria 100 % aislada. `spawn(fn -> ... end)` devuelve un `pid` sin bloquear; `send(dest, msg)` encola en el buzón (*mailbox*) del destinatario y sigue de largo.
+- **`receive` selectivo y estado:** extrae el **primer mensaje del buzón que encaja** con sus patrones (los que no encajan quedan esperando en el buzón) y sostiene estado llamándose recursivamente en cola (`loop(nuevo_estado)`).
+- **Correlación y nombres:** enviá `{op, self(), ref = make_ref()}` y esperá `{^ref, reply}` con `after timeout -> ...` para no mezclar respuestas viejas. `Process.register(pid, :nombre)` permite enviar a `:nombre`.
+- **Fallas y cuellos de botella:** `Process.monitor(pid)` es unidireccional (entrega `{:DOWN, ref, :process, pid, reason}`). `spawn_link/1` es bidireccional (propaga crashes salvo `Process.flag(:trap_exit, true)`, que los convierte en `{:EXIT, pid, reason}`). Un servidor no debe hacer trabajo lento en su propio loop: debe delegarlo a workers monitoreados.
 
 ```elixir
-defp loop(count) do
-  receive do
-    {:inc, caller, ref} ->
-      next = count + 1
-      send(caller, {ref, next})
-      loop(next)
-  end
+ref = make_ref()
+send(server, {:ping, self(), ref})
+receive do
+  {^ref, :pong} -> :ok
+after
+  1_000 -> {:error, :timeout}
+end
+
+# Monitorear un worker efímero sin caerse si falla
+w = spawn(fn -> exit(:boom) end)
+mref = Process.monitor(w)
+receive do
+  {:DOWN, ^mref, :process, ^w, reason} -> {:down, reason}
 end
 ```
-
-Como el proceso atiende **un mensaje por vez**, todas las operaciones sobre `count` quedan
-**serializadas**: aunque 100 clientes envíen `:inc` al mismo tiempo, nunca hay dos
-lecturas/escrituras pisándose.
-
-## Correlación de respuestas con `make_ref/0`
-
-Si incluís `ref = make_ref()` en el pedido y esperás `{^ref, respuesta}` (con pin `^`),
-te asegurás de no confundir la respuesta con mensajes viejos que hayan quedado en tu buzón.
-
-## Nombres y supervisión básica
-
-- `Process.register(pid, :mi_servidor)` permite enviar mensajes usando el átomo `:mi_servidor` en vez del `pid`.
-- `ref = Process.monitor(pid)` es unidireccional: si `pid` termina, recibís `{:DOWN, ^ref, :process, ^pid, reason}` sin caerte vos.
-- `Process.link(pid)` es bidireccional: si uno muere con error, el otro también (salvo que haga `Process.flag(:trap_exit, true)`).
